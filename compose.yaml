@@ -1,0 +1,38 @@
+name: omnimind
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_WEB_MODEL: ${GEMINI_WEB_MODEL:-}
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - ./data:/app/data
+      - model_cache:/home/mind/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8765/health',timeout=4).close()"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 60s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  model_cache:

@@ -1,0 +1,29 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+data/
+uploads/
+*.pdf
+*.faiss
+*.sqlite*
+*.db
+*.db-*
+*.log
+# Generated files
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
+.coverage
+.cache/
+node_modules/
+dist/
+build/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!main.jsx
+!Answer.jsx
+!AgentReply.jsx
+!agent.js
+!api.js
+!style.css

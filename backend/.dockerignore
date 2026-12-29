@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!api.py
+!main.py
+!agent.py
+!planner.py
+!rules.py
+!evidence.py
+!web_search.py
+!tools.py
+!rag/
+rag/**
+!rag/*.py
