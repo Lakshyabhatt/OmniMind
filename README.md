@@ -1,86 +1,141 @@
 # OmniMind
 
-**Ask questions about PDFs, check the cited pages, and combine research with calculations in one conversation.**
+**Ask questions about PDFs, compare your notes with web sources, and calculate from the results in one conversation.**
 
-OmniMind is a local research assistant built with React, FastAPI and LangGraph. You can ask it to choose a tool or specify the steps yourself. When a source is missing, the interface shows which part of the answer you can still use.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-![OmniMind workspace with document uploads, search modes and session history](docs/images/workspace.png)
+[Quick start](#quick-start) · [Examples](#examples) · [Architecture](#architecture) · [API guide](docs/API.md) · [Development](docs/DEVELOPMENT.md)
 
-[Quick start](#quick-start) · [API guide](docs/API.md) · [Architecture](#architecture) · [Development](docs/DEVELOPMENT.md)
+OmniMind is a local research assistant that combines retrieval-augmented generation (RAG) with a LangGraph agent. Each answer shows which tools ran, what evidence they found, and which steps need another attempt.
 
-## Try it in one minute
+![OmniMind workspace with PDF uploads, chat history and tool selection](docs/images/workspace.png)
 
-Create a chat and choose **Auto**. Enter `Calculate the square of 50`, then `Double it.` with memory on. The expected answers are **2,500** and **5,000**. This example works without an API key.
+## Features
 
-![OmniMind using the previous result to answer a follow-up](docs/images/memory.png)
+- **PDF search** — Search multiple documents and inspect quoted passages with filenames and page numbers.
+- **Web research** — Compare your notes with linked web sources and retry failed searches independently.
+- **Multi-step tasks** — Let Auto choose up to four steps or specify the tools in order.
+- **Conversation memory** — Refer to an earlier topic or reuse a calculation in a follow-up.
+- **Partial answers** — Keep successful results when another tool fails. The calculator skips dependent steps if it cannot verify the input.
 
-| Mode | Example | What to check |
-| --- | --- | --- |
-| PDFs | What does the network layer do? | Upload relevant notes first. Open a page citation to check the excerpt. |
-| Web | Who is Mark Zuckerberg? | Inspect the linked sources and retrieval warnings. |
-| Calculator | 25% of 48500 | Local result of 12125. |
-| Auto | Find the latest population estimate of India and calculate 15% of it. | Check the estimate date and which number was used. |
-| Auto | Convert USD 100 to INR | Check the reference rate and date before using the conversion. |
+## Quick start
 
-To specify a two-step comparison in Auto, enter
+Start Docker Desktop with Linux containers enabled. For a setup without Docker, see the [development guide](docs/DEVELOPMENT.md).
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Lakshyabhatt/OmniMind.git
+cd OmniMind
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+### 2. Configure Gemini
+
+You can leave the key blank to try the calculator and local PDF retrieval. For generated answers and AI-assisted planning, get a key from [Google AI Studio](https://aistudio.google.com/api-keys) and edit your local `.env` file.
+
+```dotenv
+GEMINI_API_KEY=your_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Choose a model available to your account. Keep `.env` out of Git.
+
+### 3. Start the application
+
+```powershell
+docker compose up --build -d --wait
+docker compose ps
+```
+
+Once both services are healthy, open **[OmniMind](http://localhost:5173)**. You can also check [API health](http://127.0.0.1:8765/health) or explore [Swagger UI](http://127.0.0.1:8765/docs).
+
+The first build downloads CPU PyTorch and other dependencies. The first PDF operation downloads the embedding model.
+
+## Examples
+
+### Try conversation memory without an API key
+
+Create a chat, select **Auto** and turn on **Memory**.
+
+| You ask | Expected result |
+| --- | ---: |
+| Calculate the square of 50 | 2,500 |
+| Double it. | 5,000 |
+| Calculate 25% of the previous result. | 1,250 |
+
+![OmniMind doubling the result of a previous calculation](docs/images/memory.png)
+
+### Compare your notes with web sources
+
+Upload networking notes, then enter this in **Auto** mode.
 
 ```text
 /pdf What is the network layer? | /web modern IP routing protocols
 ```
 
-A failed web lookup leaves the PDF evidence visible. The web-only retry creates a separate turn. Retry the whole question to request a new comparison.
+The first step searches your PDFs. The second searches the web. If the lookup fails, **Retry web only** starts a separate turn. Retry the full question to generate a new comparison.
 
-## Quick start
+### Explore other tools
 
-Use a local computer with Docker Desktop and Linux containers. For Python and Node setup without Docker, follow [Development](docs/DEVELOPMENT.md).
-
-From the project root, open PowerShell.
-
-```powershell
-docker version
-docker compose version
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-Check that Docker reports a **Server**. For generated answers and automatic planning, open the new local `.env` and enter your Gemini key and an available model. Keep credentials out of Git. The calculator and local PDF excerpt retrieval can run without Gemini.
-
-```powershell
-docker compose config --quiet
-docker compose up --build -d --wait
-docker compose ps
-```
-
-Open [OmniMind](http://localhost:5173) or [Swagger](http://127.0.0.1:8765/docs). The first build downloads CPU PyTorch and other dependencies. The first PDF operation downloads MiniLM. To stop the application, run `docker compose down`.
-
-If Windows reports a missing `dockerDesktopLinuxEngine` pipe, start Docker Desktop and wait for the Linux engine. Check `docker version` again before building. The native setup also works without Docker.
+| Mode | Prompt |
+| --- | --- |
+| PDFs | Compare inheritance in my Java and C++ notes. |
+| Web | What is the latest stable Python release? |
+| Calculator | 25% of 48500 |
+| Auto | Find the latest population estimate for India and calculate 15% of it. |
+| Auto | Convert USD 100 to INR. |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     UI[React workspace] --> API[FastAPI]
-    API --> Graph[LangGraph planner]
     API <--> DB[(SQLite chat history)]
-    Graph --> PDF[PDF retrieval]
-    Graph --> Web[Web search]
-    Graph --> Math[Calculator and exchange rates]
-    PDF --> Index[(FAISS index)]
-    Index --> Result[Evidence and tool results]
-    Web --> Result
-    Math --> Result
-    Result --> Reply[Answer with sources and status]
+    API --> Plan[LangGraph planner]
+    Plan --> PDF[PDF retrieval]
+    Plan --> Web[Web search]
+    Plan --> Calc[Calculator and exchange rates]
+    PDF <--> Index[(FAISS index)]
+    PDF --> Results[Tool results and evidence]
+    Web --> Results
+    Calc --> Results
+    Results --> Reply[Answer with citations and step status]
     Reply --> UI
 ```
 
-- **Document retrieval** uses PyMuPDF to read each page, LangChain to split text, and MiniLM to generate normalized 384-dimensional embeddings. FAISS ranks passages by inner product. Generated PDF quotes are checked against the retrieved passage.
-- **Tool execution** supports up to four steps. Local rules handle common requests. Gemini can plan other questions and combine successful results. Dependent calculations need an identifiable input.
-- **Search** uses DDGS in auto mode. Selected date-sensitive questions use specialized sources. Successful cited search results can be reused for five minutes per chat. Use **Fresh web** to bypass the application cache.
-- **Storage** keeps uploaded files, the FAISS index and SQLite under `data/`. Docker mounts the same directory and saves embedding weights in a separate volume.
+### Document retrieval
 
-## Privacy and limits
+1. PyMuPDF extracts text page by page. LangChain splits it into passages with page references.
+2. Sentence Transformers uses `all-MiniLM-L6-v2` to encode each passage as a normalized 384-dimensional vector.
+3. FAISS ranks passages by inner product against the question embedding.
+4. When Gemini generates an answer, OmniMind checks quoted text against the retrieved passages.
 
-This is a local single-user application. All chats share the uploaded document collection. Session IDs are not access controls. Keep the servers on localhost.
+### Tool execution
 
-Gemini may receive the question, excerpts, recent conversation and tool output. DDGS can forward search queries to several providers. The currency tool requests the USD/INR pair from Frankfurter. Use PDFs mode to avoid web search. With a configured Gemini key, PDF answers can still send selected text to Google.
+Local rules handle common requests. Gemini can plan more complex questions and combine successful results. DDGS handles general web searches, and Frankfurter supplies USD/INR reference rates.
 
-Text extraction needs readable PDF text. There is no OCR. A citation verifies the location of an excerpt, not every conclusion drawn from it. Search results can be incomplete or dated. Confirm important claims in the original sources.
+Successful cited web results can be reused for five minutes per chat. Enable **Fresh web** to bypass the cache.
+
+## Running locally
+
+| Task | Command |
+| --- | --- |
+| Start existing services | `docker compose up -d` |
+| Rebuild after code changes | `docker compose up --build -d` |
+| View logs | `docker compose logs -f` |
+| Stop the application | `docker compose down` |
+
+Uploaded PDFs, the FAISS index and SQLite history live in `data/`. Docker stores embedding weights in a separate volume.
+
+## Privacy and limitations
+
+- **Single-user workspace.** All chats share one document collection. There is no user authentication. Keep the services on localhost.
+- **External requests.** Gemini may receive questions, recent conversation, selected excerpts and tool outputs. DDGS may send queries to multiple providers. Frankfurter receives the currency pair.
+- **PDF mode** avoids web search. With Gemini enabled, selected PDF text may still be sent to Google.
+- **Scanned documents** need OCR before upload. OmniMind requires selectable PDF text.
+- **Citations** help locate evidence. Check the original sources for context and publication dates before relying on a conclusion.
