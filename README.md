@@ -1,4 +1,4 @@
-# OmniMind
+# OmniMind - AI Research and Knowledge agent
 
 **Ask questions about PDFs, compare your notes with web sources, and calculate from the results in one conversation.**
 
